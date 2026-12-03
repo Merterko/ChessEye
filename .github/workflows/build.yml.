@@ -1,0 +1,37 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: unzip -q ChessEye.zip -d build_src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.7"
+      - name: Download Stockfish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: build_src/ChessEye
+        run: |
+          mkdir -p sf
+          gh release download --repo official-stockfish/Stockfish --pattern "*android-armv8.tar" --dir sf
+          tar -xf sf/*.tar -C sf
+          BIN=$(find sf -type f -name "stockfish-android-armv8*" ! -name "*.tar" | head -1)
+          cp "$BIN" app/src/main/jniLibs/arm64-v8a/libstockfish.so
+          rm -f app/src/main/jniLibs/arm64-v8a/PUT_libstockfish.so_HERE
+      - name: Build APK
+        working-directory: build_src/ChessEye
+        run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChessEye-apk
+          path: build_src/ChessEye/app/build/outputs/apk/debug/app-debug.apk

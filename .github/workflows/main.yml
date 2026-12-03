@@ -24,15 +24,22 @@ jobs:
         working-directory: build_src/ChessEye
         run: |
           shopt -s nullglob
-          mkdir -p sf
-          gh release download --repo official-stockfish/Stockfish --pattern "*android*" --dir sf \
-            || gh release download sf_17.1 --repo official-stockfish/Stockfish --pattern "*android*" --dir sf
-          for f in sf/*.tar; do tar -xf "$f" -C sf; done
-          for f in sf/*.zip; do unzip -o -q "$f" -d sf; done
-          BIN=$(find sf -type f -iname "*android*armv8*" ! -name "*.tar" ! -name "*.zip" ! -iname "*dotprod*" | head -1)
-          if [ -z "$BIN" ]; then BIN=$(find sf -type f -iname "*android*" ! -name "*.tar" ! -name "*.zip" | head -1); fi
+          mkdir -p sf/new sf/old
+          gh release download --repo official-stockfish/Stockfish --pattern "*android*" --dir sf/new || true
+          gh release download sf_17.1 --repo official-stockfish/Stockfish --pattern "*android*" --dir sf/old || true
+          for f in sf/*/*.tar sf/*/*.tar.gz sf/*/*.tgz; do tar -xf "$f" -C "$(dirname "$f")"; done
+          for f in sf/*/*.zip; do unzip -o -q "$f" -d "$(dirname "$f")"; done
+          BIN=""
+          for want in plain dotprod; do
+            for f in $(find sf/new sf/old -type f -iname "*armv8*"); do
+              head -c 4 "$f" | grep -q ELF || continue
+              if [ "$want" = "plain" ] && echo "$f" | grep -qi dotprod; then continue; fi
+              BIN="$f"; break 2
+            done
+          done
           echo "Engine: $BIN"
           test -n "$BIN"
+          ls -la "$BIN"
           cp "$BIN" app/src/main/jniLibs/arm64-v8a/libstockfish.so
           rm -f app/src/main/jniLibs/arm64-v8a/PUT_libstockfish.so_HERE
       - name: Build APK

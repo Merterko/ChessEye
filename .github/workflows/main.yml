@@ -25,19 +25,21 @@ jobs:
           mkdir -p sf
           gh release download --repo official-stockfish/Stockfish --pattern "*android*" --dir sf \
             || gh release download sf_17.1 --repo official-stockfish/Stockfish --pattern "*android*" --dir sf
-          ls -la sf
           for f in sf/*.tar; do tar -xf "$f" -C sf; done
           for f in sf/*.zip; do unzip -o -q "$f" -d sf; done
           BIN=$(find sf -type f -iname "*android*armv8*" ! -name "*.tar" ! -name "*.zip" ! -iname "*dotprod*" | head -1)
           if [ -z "$BIN" ]; then BIN=$(find sf -type f -iname "*android*" ! -name "*.tar" ! -name "*.zip" | head -1); fi
           echo "Engine: $BIN"
+          ls -la "$BIN"
           test -n "$BIN"
           cp "$BIN" app/src/main/jniLibs/arm64-v8a/libstockfish.so
           rm -f app/src/main/jniLibs/arm64-v8a/PUT_libstockfish.so_HERE
       - name: Build APK
         working-directory: build_src/ChessEye
-        run: gradle :app:assembleDebug
+        run: |
+          echo "org.gradle.jvmargs=-Xmx4g" >> gradle.properties
+          gradle :app:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: ChessEye-apk
-          path: build_src/ChessEye/app/build/outputs/apk/debug/app-debug.apk
+          path: build_src/ChessEye/app/build/outputs/apk/debug/app-debug.apk 
